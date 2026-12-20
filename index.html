@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Раскрой металлопроката</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    margin: 0; padding: 0;
+    background: #eef1f5;
+    color: #222;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  #app { max-width: 1500px; margin: 0 auto; padding: 8px; }
+  h1 { font-size: 17px; margin: 4px 0 10px; color: #2c3e50; }
+  h2 { font-size: 14px; margin: 10px 0 6px; color: #2c3e50; }
+
+  .tabs { display: flex; margin-bottom: 0; flex-wrap: wrap; }
+  .tab {
+    padding: 7px 16px; background: #d6dde6; cursor: pointer;
+    border: 1px solid #b8c2cc; border-bottom: none;
+    margin-right: 3px; border-radius: 5px 5px 0 0;
+    font-weight: bold; color: #555; font-size: 13px;
+    white-space: nowrap;
+  }
+  .tab.active { background: #fff; color: #2c3e50; }
+  .panel {
+    background: #fff; padding: 12px; border: 1px solid #b8c2cc;
+    border-radius: 0 5px 5px 5px;
+  }
+  .hidden { display: none; }
+
+  .row {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 10px; align-items: flex-end;
+  }
+  .field { display: flex; flex-direction: column; min-width: 0; }
+  .field label {
+    font-size: 11px; color: #666; margin-bottom: 2px;
+    white-space: nowrap;
+  }
+  .field input, .field select {
+    padding: 5px 7px; border: 1px solid #aab; border-radius: 3px;
+    font-size: 13px; max-width: 100%;
+  }
+  .field input[type=number] { width: 95px; }
+
+  button {
+    padding: 6px 14px; background: #3b7dd8; color: #fff;
+    border: none; border-radius: 3px; cursor: pointer;
+    font-size: 13px; font-weight: bold;
+    white-space: nowrap;
+  }
+  button:hover { background: #2a5fa8; }
+  button.secondary { background: #7a8896; }
+  button.secondary:hover { background: #5f6c78; }
+  button.danger { background: #c0392b; }
+  button.danger:hover { background: #962d22; }
+
+  .stat {
+    background: #f0f4f8; padding: 8px 12px; border-radius: 4px;
+    margin: 8px 0; font-size: 13px;
+  }
+  .stat b { color: #2c3e50; }
+
+  .detail-item {
+    display: inline-block; background: #f5f7fa;
+    border: 1px solid #cfd6dd; padding: 5px 9px; margin: 3px;
+    border-radius: 4px; font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .detail-item:hover { background: #e8eef5; border-color: #3b7dd8; }
+  .detail-item b { color: #2c3e50; }
+
+  .small { font-size: 11px; color: #777; }
+  .legend { margin: 6px 0; font-size: 12px; }
+  .legend span {
+    display: inline-block; padding: 2px 8px;
+    margin-right: 5px; border: 1px solid #999;
+  }
+
+  #cutCanvas {
+    border: 1px solid #ccc; background: #fff;
+    display: block; margin: 0 auto; max-width: 100%; height: auto;
+  }
+  .toolbar {
+    display: flex; gap: 8px; margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.45); z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px;
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal {
+    background: #fff; border-radius: 6px; padding: 16px;
+    max-width: 700px; width: 100%; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .modal h3 { margin: 0 0 12px; font-size: 15px; color: #2c3e50; }
+
+  .range-row {
+    display: flex; gap: 6px; align-items: center; margin-bottom: 6px;
+  }
+  .range-row input[type=number] { width: 85px; }
+  .range-row select { min-width: 80px; }
+  .range-row button { padding: 3px 8px; font-size: 12px; }
+
+  /* Спецификация */
+  .spec-table {
+    width: 100%; border-collapse: collapse; margin: 8px 0;
+    font-size: 12px;
+  }
+  .spec-table th, .spec-table td {
+    border: 1px solid #cfd6dd; padding: 4px 6px; text-align: left;
+  }
+  .spec-table th { background: #e4e9ef; font-weight: bold; color: #2c3e50; }
+  .spec-table tr:nth-child(even) td { background: #f7f9fb; }
+  .spec-table td.num { text-align: right; }
+  .spec-table td.center { text-align: center; }
+
+  .remnant-item {
+    display: inline-block; background: #eaf4e8;
+    border: 1px solid #a8cf9e; padding: 5px 9px; margin: 3px;
+    border-radius: 4px; font-size: 12px;
+  }
+  .remnant-item b { color: #2c3e50; }
+
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    #cutCanvas { border: none; max-width: 100%; }
+    .panel { border: none; padding: 0; }
+    #app { max-width: 100%; padding: 0; }
+    #specSection { page-break-before: always; }
+  }
+
+  @media (max-width: 700px) {
+    .field input[type=number] { width: 80px; }
+    .field input, .field select { font-size: 12px; }
+    button { padding: 5px 10px; font-size: 12px; }
+    .tab { padding: 6px 12px; font-size: 12px; }
+    .range-row input[type=number] { width: 70px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>📐 Раскрой металлопроката — оптимизация</h1>
+
+  <div class="tabs no-print">
+    <div class="tab active" data-tab="details">📋 Перечень деталей</div>
+    <div class="tab" data-tab="cutting">✂️ Раскрой</div>
+  </div>
+
+  <!-- ==================== ПАНЕЛЬ ДЕТАЛЕЙ ==================== -->
+  <div id="panel-details" class="panel">
+    <div class="row">
+      <div class="field">
+        <label>Заказ №</label>
+        <input type="text" id="orderNum" value="Заказ-001" style="width:150px">
+      </div>
+      <div class="field">
+        <label>Материал (склад)</label>
+        <select id="stockMaterial">
+          <option value="12000">Хлыст 12000 мм</option>
+          <option value="6000">Хлыст 6000 мм</option>
+          <option value="custom">Другая длина...</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Длина хлыста, мм</label>
+        <input type="number" id="stockLength" value="12000" min="1000" step="100">
+      </div>
+      <div class="field">
+        <label>Припуск на распил, мм</label>
+        <input type="number" id="optKerf" value="2" min="0" step="0.5" style="width:80px">
+      </div>
+    </div>
+
+    <h2>Добавить деталь</h2>
+    <div class="row">
+      <div class="field">
+        <label>Марка</label>
+        <input type="text" id="dMark" value="Д1" style="width:70px">
+      </div>
+      <div class="field">
+        <label>Длина, мм</label>
+        <input type="number" id="dLen" value="1500" min="1">
+      </div>
+      <div class="field">
+        <label>Кол-во</label>
+        <input type="number" id="dQty" value="1" min="1" style="width:70px">
+      </div>
+      <div class="field">
+        <label>Скос слева</label>
+        <select id="dBevelLeft">
+          <option value="none">Нет</option>
+          <option value="yes">Есть</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Скос справа</label>
+        <select id="dBevelRight">
+          <option value="none">Нет</option>
+          <option value="yes">Есть</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Отверстие</label>
+        <select id="dHole">
+          <option value="no">Нет</option>
+          <option value="yes">Есть</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Допуск стыка</label>
+        <select id="dAllowSplice">
+          <option value="off">Выключен</option>
+          <option value="on">Включён</option>
+        </select>
+      </div>
+      <div id="spliceRangesContainer" style="flex:1; min-width:260px;">
+        <label style="font-size:11px; color:#666;">Диапазоны допуска (мин–макс, сторона)</label>
+        <div id="spliceRanges"></div>
+        <button class="secondary" onclick="addRangeField()" style="padding:3px 8px; font-size:12px; margin-top:4px;">➕ Добавить диапазон</button>
+      </div>
+      <button onclick="addDetail()">➕ Добавить деталь</button>
+    </div>
+
+    <h2>Остатки материала (со склада)</h2>
+    <div class="row">
+      <div class="field">
+        <label>Длина остатка, мм</label>
+        <input type="number" id="rLen" value="3000" min="1" step="10">
+      </div>
+      <div class="field">
+        <label>Количество</label>
+        <input type="number" id="rQty" value="1" min="1" style="width:70px">
+      </div>
+      <button onclick="addRemnant()">➕ Добавить остаток</button>
+      <button class="secondary" onclick="clearRemnants()">🗑 Очистить остатки</button>
+    </div>
+    <div id="remnantsList"></div>
+
+    <h2>Список деталей</h2>
+    <div class="small" style="margin-bottom:4px;">Нажмите на деталь, чтобы отредактировать</div>
+    <div id="detailsList"></div>
+
+    <div class="stat">
+      <b>Итого деталей:</b> <span id="totalDetails">0</span> шт. &nbsp;|&nbsp;
+      <b>Суммарная длина:</b> <span id="totalLength">0</span> мм
+    </div>
+
+    <h2>Настройки раскроя</h2>
+    <div class="row">
+      <div class="field">
+        <label>Стыковка</label>
+        <select id="optSplice">
+          <option value="off">Выключена</option>
+          <option value="on">Включена</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Мин. размер стыка, мм</label>
+        <input type="number" id="optMinSplice" value="500" min="0" style="width:95px">
+      </div>
+      <div class="field">
+        <label>Запрет стыковки деталей</label>
+        <select id="optNoSpliceDetails">
+          <option value="no">Разрешена</option>
+          <option value="yes">Запрещена</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Учёт скосов</label>
+        <select id="optBevels">
+          <option value="no">Не учитывать</option>
+          <option value="yes">Учитывать (зазор 20 мм)</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>Алгоритм раскроя</h2>
+    <div class="row">
+      <div class="field">
+        <label>Режим оптимизации</label>
+        <select id="optAlgorithm">
+          <option value="greedy">Жадный (первый подходящий)</option>
+          <option value="bestfit">Best Fit (лучший остаток)</option>
+          <option value="ffd">FFD (First Fit Decreasing)</option>
+          <option value="bfd">BFD (Best Fit Decreasing)</option>
+          <option value="random">Случайный (несколько попыток)</option>
+        </select>
+      </div>
+      <button onclick="runCutting()">🚀 Выполнить раскрой</button>
+      <button class="secondary" onclick="clearDetails()">🗑 Очистить детали</button>
+    </div>
+  </div>
+
+  <!-- ==================== ПАНЕЛЬ РАСКРОЯ ==================== -->
+  <div id="panel-cutting" class="panel hidden">
+    <div class="toolbar no-print">
+      <button onclick="window.print()">🖨 Печать</button>
+      <button class="secondary" onclick="exportPDF()">💾 Сохранить PDF</button>
+      <button class="secondary" onclick="runCutting()">🔄 Пересчитать</button>
+    </div>
+
+    <div id="cutInfo" class="stat"></div>
+    <div class="legend" id="legend"></div>
+    <div style="overflow-x:auto">
+      <canvas id="cutCanvas"></canvas>
+    </div>
+
+    <!-- ====== СПЕЦИФИКАЦИЯ ====== -->
+    <div id="specSection" style="margin-top:20px;">
+      <h2>📋 Спецификация раскроенных деталей</h2>
+      <div id="specTable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ ==================== -->
+<div id="editModal" class="modal-overlay hidden">
+  <div class="modal">
+    <h3>✏️ Редактирование детали</h3>
+    <input type="hidden" id="editIndex">
+    <div class="row">
+      <div class="field">
+        <label>Марка</label>
+        <input type="text" id="editMark" style="width:80px">
+      </div>
+      <div class="field">
+        <label>Длина, мм</label>
+        <input type="number" id="editLen" min="1">
+      </div>
+      <div class="field">
+        <label>Кол-во</label>
+        <input type="number" id="editQty" min="1" style="width:70px">
+      </div>
+      <div class="field">
+        <label>Скос слева</label>
+        <select id="editBevelLeft">
+          <option value="none">Нет</option>
+          <option value="yes">Есть</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Скос справа</label>
+        <select id="editBevelRight">
+          <option value="none">Нет</option>
+          <option value="yes">Есть</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Отверстие</label>
+        <select id="editHole">
+          <option value="no">Нет</option>
+          <option value="yes">Есть</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Допуск стыка</label>
+        <select id="editAllowSplice">
+          <option value="off">Выключен</option>
+          <option value="on">Включён</option>
+        </select>
+      </div>
+      <div id="editRangesContainer" style="flex:1; min-width:260px;">
+        <label style="font-size:11px; color:#666;">Диапазоны допуска (мин–макс, сторона)</label>
+        <div id="editSpliceRanges"></div>
+        <button class="secondary" onclick="addEditRangeField()" style="padding:3px 8px; font-size:12px; margin-top:4px;">➕ Добавить диапазон</button>
+      </div>
+    </div>
+
+    <div class="row" style="justify-content:flex-end; margin-top:10px;">
+      <button class="secondary" onclick="closeEditModal()">Отмена</button>
+      <button onclick="saveEdit()">💾 Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   ДАННЫЕ
+   ===================================================================== */
+var details = [];
+var remnants = [];   // остатки: {id, len, qty}
+var cuttingResult = null;
+
+/* =====================================================================
+   ВКЛАДКИ
+   ===================================================================== */
+document.querySelectorAll('.tab').forEach(function(tab){
+  tab.onclick = function(){
+    document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+    tab.classList.add('active');
+    var target = tab.getAttribute('data-tab');
+    document.getElementById('panel-details').classList.toggle('hidden', target !== 'details');
+    document.getElementById('panel-cutting').classList.toggle('hidden', target !== 'cutting');
+  };
+});
+
+/* =====================================================================
+   УПРАВЛЕНИЕ ПОЛЯМИ ДИАПАЗОНОВ ДОПУСКА
+   ===================================================================== */
+function addRangeField(min, max, side){
+  addRangeFieldTo('spliceRanges', (min !== undefined) ? min : 500, (max !== undefined) ? max : 1000, side || 'left');
+}
+
+function addRangeFieldTo(containerId, min, max, side){
+  var container = document.getElementById(containerId);
+  var div = document.createElement('div');
+  div.className = 'range-row';
+  div.innerHTML =
+    '<select class="rangeSide">' +
+      '<option value="left"' + (side === 'left' ? ' selected' : '') + '>Слева</option>' +
+      '<option value="right"' + (side === 'right' ? ' selected' : '') + '>Справа</option>' +
+    '</select>' +
+    '<input type="number" class="rangeMin" min="0" value="' + min + '" style="width:80px">' +
+    '<span>–</span>' +
+    '<input type="number" class="rangeMax" min="0" value="' + max + '" style="width:80px">' +
+    '<button class="danger" onclick="this.parentNode.remove()" style="padding:2px 7px;font-size:11px;">✕</button>';
+  container.appendChild(div);
+}
+
+function getRangesFromContainer(containerId){
+  var container = document.getElementById(containerId);
+  var rows = container.querySelectorAll('.range-row');
+  var result = [];
+  for (var i = 0; i < rows.length; i++){
+    var side = rows[i].querySelector('.rangeSide').value;
+    var min = parseFloat(rows[i].querySelector('.rangeMin').value) || 0;
+    var max = parseFloat(rows[i].querySelector('.rangeMax').value) || 0;
+    if (max < min) { var t = min; min = max; max = t; }
+    result.push({ side: side, min: min, max: max });
+  }
+  return result;
+}
+
+document.getElementById('dAllowSplice').onchange = function(){
+  var container = document.getElementById('spliceRangesContainer');
+  if (this.value === 'on'){
+    container.style.display = '';
+    if (document.getElementById('spliceRanges').children.length === 0){
+      addRangeField(500, 1000, 'left');
+    }
+  } else {
+    container.style.display = 'none';
+  }
+};
+
+/* =====================================================================
+   ОСТАТКИ МАТЕРИАЛА
+   ===================================================================== */
+function addRemnant(){
+  var len = parseFloat(document.getElementById('rLen').value);
+  var qty = parseInt(document.getElementById('rQty').value);
+  if (!len || len <= 0){ alert('Введите корректную длину остатка'); return; }
+  if (!qty || qty <= 0) qty = 1;
+  remnants.push({ id: Date.now() + Math.random(), len: len, qty: qty });
+  renderRemnants();
+}
+
+function removeRemnant(idx){
+  remnants.splice(idx, 1);
+  renderRemnants();
+}
+
+function clearRemnants(){
+  if (confirm('Удалить все остатки?')){
+    remnants = [];
+    renderRemnants();
+  }
+}
+
+function renderRemnants(){
+  var container = document.getElementById('remnantsList');
+  if (remnants.length === 0){
+    container.innerHTML = '<div class="small">Остатков нет</div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < remnants.length; i++){
+    var r = remnants[i];
+    html += '<div class="remnant-item">';
+    html += '<b>' + r.len + ' мм</b> × ' + r.qty + ' шт. ';
+    html += '<button class="danger" style="padding:1px 6px;font-size:11px" onclick="removeRemnant(' + i + ')">✕</button>';
+    html += '</div>';
+  }
+  container.innerHTML = html;
+}
+
+/* =====================================================================
+   ДЕТАЛИ
+   ===================================================================== */
+function addDetail(){
+  var mark = document.getElementById('dMark').value.trim() || ('Д' + (details.length + 1));
+  var len  = parseFloat(document.getElementById('dLen').value);
+  var qty  = parseInt(document.getElementById('dQty').value);
+  var bevelLeft  = document.getElementById('dBevelLeft').value === 'yes';
+  var bevelRight = document.getElementById('dBevelRight').value === 'yes';
+  var hole = document.getElementById('dHole').value;
+  var allowSplice = document.getElementById('dAllowSplice').value === 'on';
+  var ranges = allowSplice ? getRangesFromContainer('spliceRanges') : [];
+
+  if (!len || len <= 0) { alert('Введите корректную длину детали'); return; }
+  if (!qty || qty <= 0) { qty = 1; }
+
+  details.push({
+    id: Date.now() + Math.random(),
+    mark: mark, len: len, qty: qty,
+    bevelLeft: bevelLeft, bevelRight: bevelRight, hole: hole,
+    allowSplice: allowSplice,
+    spliceRanges: ranges
+  });
+  renderDetails();
+  var num = parseInt(mark.replace(/\D/g, ''));
+  if (!isNaN(num)) document.getElementById('dMark').value = 'Д' + (num + 1);
+}
+
+function bevelTextFor(d){
+  if (d.bevelLeft && d.bevelRight) return 'скос с двух сторон';
+  if (d.bevelLeft) return 'скос слева';
+  if (d.bevelRight) return 'скос справа';
+  return 'без скосов';
+}
+
+function renderDetails(){
+  var container = document.getElementById('detailsList');
+  if (details.length === 0){
+    container.innerHTML = '<div class="small">Деталей пока нет</div>';
+  } else {
+    var html = '';
+    var totalQty = 0, totalLen = 0;
+    for (var i = 0; i < details.length; i++){
+      var d = details[i];
+      var holeText = d.hole === 'yes' ? ', отверстие' : '';
+      var spliceText = '';
+      if (d.allowSplice && d.spliceRanges && d.spliceRanges.length > 0){
+        var parts = [];
+        for (var r = 0; r < d.spliceRanges.length; r++){
+          var rr = d.spliceRanges[r];
+          parts.push((rr.side === 'left' ? 'слева ' : 'справа ') + rr.min + '–' + rr.max);
+        }
+        spliceText = ', допуск: ' + parts.join('; ');
+      }
+      html += '<div class="detail-item" onclick="openEditModal(' + i + ')">';
+      html += '<b>' + escapeHtml(d.mark) + '</b> — ' + d.len + ' мм × ' + d.qty + ' шт. ';
+      html += '<span class="small">(' + bevelTextFor(d) + holeText + spliceText + ')</span> ';
+      html += '<button class="danger" style="padding:1px 6px;font-size:11px" onclick="event.stopPropagation();removeDetail(' + i + ')">✕</button>';
+      html += '</div>';
+      totalQty += d.qty;
+      totalLen += d.len * d.qty;
+    }
+    container.innerHTML = html;
+    document.getElementById('totalDetails').textContent = totalQty;
+    document.getElementById('totalLength').textContent = totalLen;
+  }
+  if (details.length === 0){
+    document.getElementById('totalDetails').textContent = '0';
+    document.getElementById('totalLength').textContent = '0';
+  }
+}
+
+function removeDetail(idx){
+  details.splice(idx, 1);
+  renderDetails();
+}
+
+function clearDetails(){
+  if (confirm('Удалить все детали?')){
+    details = [];
+    renderDetails();
+  }
+}
+
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* =====================================================================
+   МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ
+   ===================================================================== */
+function openEditModal(idx){
+  var d = details[idx];
+  if (!d) return;
+  document.getElementById('editIndex').value = idx;
+  document.getElementById('editMark').value = d.mark;
+  document.getElementById('editLen').value = d.len;
+  document.getElementById('editQty').value = d.qty;
+  document.getElementById('editBevelLeft').value = d.bevelLeft ? 'yes' : 'none';
+  document.getElementById('editBevelRight').value = d.bevelRight ? 'yes' : 'none';
+  document.getElementById('editHole').value = d.hole;
+  document.getElementById('editAllowSplice').value = d.allowSplice ? 'on' : 'off';
+
+  var rangesContainer = document.getElementById('editRangesContainer');
+  var rangesDiv = document.getElementById('editSpliceRanges');
+  rangesDiv.innerHTML = '';
+  if (d.allowSplice){
+    rangesContainer.style.display = '';
+    if (d.spliceRanges && d.spliceRanges.length > 0){
+      for (var i = 0; i < d.spliceRanges.length; i++){
+        addRangeFieldTo('editSpliceRanges', d.spliceRanges[i].min, d.spliceRanges[i].max, d.spliceRanges[i].side);
+      }
+    } else {
+      addRangeFieldTo('editSpliceRanges', 500, 1000, 'left');
+    }
+  } else {
+    rangesContainer.style.display = 'none';
+  }
+
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEditModal(){
+  document.getElementById('editModal').classList.add('hidden');
+}
+
+function addEditRangeField(){
+  addRangeFieldTo('editSpliceRanges', 500, 1000, 'left');
+}
+
+document.getElementById('editAllowSplice').onchange = function(){
+  var container = document.getElementById('editRangesContainer');
+  if (this.value === 'on'){
+    container.style.display = '';
+    if (document.getElementById('editSpliceRanges').children.length === 0){
+      addRangeFieldTo('editSpliceRanges', 500, 1000, 'left');
+    }
+  } else {
+    container.style.display = 'none';
+  }
+};
+
+function saveEdit(){
+  var idx = parseInt(document.getElementById('editIndex').value);
+  if (isNaN(idx) || !details[idx]) { closeEditModal(); return; }
+  var d = details[idx];
+  d.mark = document.getElementById('editMark').value.trim() || d.mark;
+  d.len = parseFloat(document.getElementById('editLen').value) || d.len;
+  d.qty = parseInt(document.getElementById('editQty').value) || d.qty;
+  d.bevelLeft = document.getElementById('editBevelLeft').value === 'yes';
+  d.bevelRight = document.getElementById('editBevelRight').value === 'yes';
+  d.hole = document.getElementById('editHole').value;
+  d.allowSplice = document.getElementById('editAllowSplice').value === 'on';
+  d.spliceRanges = d.allowSplice ? getRangesFromContainer('editSpliceRanges') : [];
+  renderDetails();
+  closeEditModal();
+}
+
+/* =====================================================================
+   АЛГОРИТМЫ РАСКРОЯ
+   ===================================================================== */
+function expandDetails(){
+  var items = [];
+  var idx = 0;
+  for (var i = 0; i < details.length; i++){
+    var d = details[i];
+    for (var k = 0; k < d.qty; k++){
+      idx++;
+      items.push({
+        uid: idx, mark: d.mark, len: d.len,
+        bevelLeft: d.bevelLeft, bevelRight: d.bevelRight, hole: d.hole,
+        allowSplice: d.allowSplice,
+        spliceRanges: d.spliceRanges ? d.spliceRanges.slice() : []
+      });
+    }
+  }
+  return items;
+}
+
+function canSpliceDetail(detail, spliceOn, noSpliceDetails){
+  if (!spliceOn) return false;
+  if (noSpliceDetails) return false;
+  if (detail.len <= 0) return false;
+  return true;
+}
+
+function calcSpliceSplit(item, freeSpace, kerf){
+  var ranges = item.spliceRanges;
+  if (!ranges || ranges.length === 0) return {ok:false};
+
+  var best = null;
+  for (var r = 0; r < ranges.length; r++){
+    var rr = ranges[r];
+    var minR, maxR;
+    if (rr.side === 'left'){
+      minR = rr.min;
+      maxR = rr.max;
+    } else {
+      minR = item.len - rr.max;
+      maxR = item.len - rr.min;
+    }
+    if (minR < 0) minR = 0;
+    if (maxR > item.len) maxR = item.len;
+    if (maxR <= minR) continue;
+
+    var maxByFree = (freeSpace !== undefined) ? (freeSpace - kerf) : item.len;
+    if (maxByFree < minR) continue;
+    var realFirst = Math.min(maxR, maxByFree);
+    if (realFirst < minR) continue;
+
+    var realSecond = item.len - realFirst;
+    var effSecond = realSecond + kerf;
+    if (effSecond > item.len + kerf) continue;
+
+    if (!best || realFirst > best.realFirst){
+      best = { ok:true, realFirst: realFirst, realSecond: realSecond };
+    }
+  }
+  return best || {ok:false};
+}
+
+function runCutting(){
+  var stockLen = parseFloat(document.getElementById('stockLength').value);
+  if (!stockLen || stockLen <= 0){ alert('Укажите длину хлыста'); return; }
+  if (details.length === 0){ alert('Добавьте хотя бы одну деталь'); return; }
+
+  var spliceOn = document.getElementById('optSplice').value === 'on';
+  var minSplice = parseFloat(document.getElementById('optMinSplice').value) || 0;
+  var noSpliceDetails = document.getElementById('optNoSpliceDetails').value === 'yes';
+  var considerBevels = document.getElementById('optBevels').value === 'yes';
+  var algorithm = document.getElementById('optAlgorithm').value;
+  var kerf = parseFloat(document.getElementById('optKerf').value) || 0;
+  if (kerf < 0) kerf = 0;
+
+  var bevelGap = considerBevels ? 20 : 0;
+
+  var items = expandDetails();
+  for (var i = 0; i < items.length; i++){
+    var extra = kerf;
+    if (considerBevels){
+      if (items[i].bevelLeft) extra += bevelGap;
+      if (items[i].bevelRight) extra += bevelGap;
+    }
+    items[i].effectiveLen = items[i].len + extra;
+  }
+
+  // ==== Собираем "хлысты" для раскроя: сначала остатки, потом новые хлысты ====
+  // Каждый "хлыст" — это объект { len, pieces:[], used:0, isRemnant:bool, remnantId }
+  // Остатки идут первыми (чтобы сначала использовать их), затем новые хлысты
+  // создаются по мере необходимости в алгоритмах.
+
+  // Сначала добавим остатки в общий пул. Но алгоритмы сами создают новые листы.
+  // Передадим остатки в алгоритмы как "предзаполненные" листы.
+
+  var initialSheets = [];
+  for (var i = 0; i < remnants.length; i++){
+    var r = remnants[i];
+    for (var k = 0; k < r.qty; k++){
+      initialSheets.push({
+        pieces: [],
+        used: 0,
+        len: r.len,       // длина этого листа (остатка)
+        isRemnant: true,
+        remnantLen: r.len
+      });
+    }
+  }
+  // Сортируем остатки по длине (убывание) — чтобы лучше использовать
+  initialSheets.sort(function(a,b){ return b.len - a.len; });
+
+  var sheets;
+  if (algorithm === 'greedy') sheets = algGreedy(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+  else if (algorithm === 'bestfit') sheets = algBestFit(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+  else if (algorithm === 'ffd') sheets = algFFD(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+  else if (algorithm === 'bfd') sheets = algBFD(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+  else if (algorithm === 'random') sheets = algRandom(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+  else sheets = algGreedy(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+
+  // Убираем пустые остатки (которые не использовались)
+  var filtered = [];
+  for (var s = 0; s < sheets.length; s++){
+    if (sheets[s].pieces.length > 0) filtered.push(sheets[s]);
+  }
+  sheets = filtered;
+
+  // ==== Маркировка ====
+  var uidParts = {};
+  for (var s = 0; s < sheets.length; s++){
+    for (var p = 0; p < sheets[s].pieces.length; p++){
+      var piece = sheets[s].pieces[p];
+      if (piece.splicePart){
+        if (!uidParts[piece.uid]) uidParts[piece.uid] = [];
+        uidParts[piece.uid].push(piece);
+      }
+    }
+  }
+
+  var keyToPairNum = {};
+  var nextPairNumByMark = {};
+
+  for (var uid in uidParts){
+    var parts = uidParts[uid];
+    if (parts.length < 2) continue;
+    parts.sort(function(a,b){ return a.start - b.start; });
+    var mark = parts[0].mark;
+    var realFirst = parts[0].realLen;
+    var realSecond = parts[1].realLen;
+    var key = mark + '|' + Math.round(realFirst) + '|' + Math.round(realSecond);
+
+    if (!keyToPairNum[key]){
+      if (!nextPairNumByMark[mark]) nextPairNumByMark[mark] = 1;
+      keyToPairNum[key] = nextPairNumByMark[mark];
+      nextPairNumByMark[mark]++;
+    }
+    var n = keyToPairNum[key];
+    parts[0].spliceNum = 2*n - 1;
+    parts[1].spliceNum = 2*n;
+    for (var k = 2; k < parts.length; k++) parts[k].spliceNum = 2*n;
+
+    parts[0].bevelLeft = parts[0].bevelLeft ? true : false;
+    parts[0].bevelRight = false;
+    parts[1].bevelLeft = false;
+    parts[1].bevelRight = parts[1].bevelRight ? true : false;
+  }
+
+  var sheetIdx = 0;
+  for (var s = 0; s < sheets.length; s++){
+    sheetIdx++;
+    sheets[s].index = sheetIdx;
+    for (var p = 0; p < sheets[s].pieces.length; p++){
+      var piece = sheets[s].pieces[p];
+      if (piece.splicePart){
+        piece.label = piece.mark + '/' + piece.spliceNum;
+        piece.isSplice = true;
+      } else {
+        piece.label = piece.mark;
+        piece.isSplice = false;
+      }
+    }
+  }
+
+  cuttingResult = {
+    stockLen: stockLen,
+    sheets: sheets,
+    algorithm: algorithm,
+    considerBevels: considerBevels,
+    spliceOn: spliceOn,
+    kerf: kerf
+  };
+
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+  document.querySelector('.tab[data-tab="cutting"]').classList.add('active');
+  document.getElementById('panel-details').classList.add('hidden');
+  document.getElementById('panel-cutting').classList.remove('hidden');
+
+  drawCutting();
+  renderSpecification();
+}
+
+/* ---- Универсальная функция ---- */
+function addPieceToSheet(sheet, item, len, isSplice){
+  var k = (typeof currentKerf !== 'undefined') ? currentKerf : 0;
+  var realLen;
+  if (isSplice){
+    realLen = len - k;
+    if (realLen < 0) realLen = 0;
+  } else {
+    realLen = item.len;
+  }
+  var piece = {
+    mark: item.mark,
+    len: item.len,
+    effectiveLen: item.effectiveLen,
+    realLen: realLen,
+    uid: item.uid,
+    bevelLeft: item.bevelLeft,
+    bevelRight: item.bevelRight,
+    hole: item.hole,
+    splicePart: isSplice,
+    start: sheet.used,
+    end: sheet.used + len
+  };
+  sheet.pieces.push(piece);
+  sheet.used += len;
+}
+
+var currentKerf = 0;
+
+/* ---- Вспомогательная: получить длину листа ---- */
+function sheetLen(sheet, defaultStockLen){
+  return (sheet.isRemnant && sheet.len) ? sheet.len : defaultStockLen;
+}
+
+/* ---- Жадный ---- */
+function algGreedy(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets){
+  currentKerf = kerf;
+  var sheets = initialSheets ? initialSheets.slice() : [];
+  var normal = [], splice = [];
+  for (var i = 0; i < items.length; i++){
+    if (canSpliceDetail(items[i], spliceOn, noSpliceDetails)) splice.push(items[i]);
+    else normal.push(items[i]);
+  }
+  normal.sort(function(a,b){ return b.effectiveLen - a.effectiveLen; });
+  splice.sort(function(a,b){ return b.effectiveLen - a.effectiveLen; });
+
+  function placeNormal(item){
+    for (var s = 0; s < sheets.length; s++){
+      var sl = sheetLen(sheets[s], stockLen);
+      if (sheets[s].used + item.effectiveLen <= sl + 0.001){
+        addPieceToSheet(sheets[s], item, item.effectiveLen, false);
+        return true;
+      }
+    }
+    var newSheet = { pieces: [], used: 0 };
+    addPieceToSheet(newSheet, item, item.effectiveLen, false);
+    sheets.push(newSheet);
+    return true;
+  }
+
+  for (var i = 0; i < normal.length; i++) placeNormal(normal[i]);
+
+  if (spliceOn && splice.length > 0){
+    for (var i = 0; i < splice.length; i++){
+      var item = splice[i];
+      var placed = false;
+      for (var s = 0; s < sheets.length; s++){
+        var sl = sheetLen(sheets[s], stockLen);
+        if (sheets[s].used + item.effectiveLen <= sl + 0.001){
+          addPieceToSheet(sheets[s], item, item.effectiveLen, false);
+          placed = true;
+          break;
+        }
+      }
+      if (placed) continue;
+
+      var need = item.effectiveLen;
+      var bestSheetIdx = -1, bestFree = 0;
+      for (var s = 0; s < sheets.length; s++){
+        var sl = sheetLen(sheets[s], stockLen);
+        var free = sl - sheets[s].used;
+        if (free >= minSplice && free > bestFree){
+          bestFree = free; bestSheetIdx = s;
+        }
+      }
+
+      if (item.allowSplice && item.spliceRanges && item.spliceRanges.length > 0){
+        var splitResult = null;
+        if (bestSheetIdx >= 0){
+          splitResult = calcSpliceSplit(item, bestFree, kerf);
+        }
+        if (!splitResult || !splitResult.ok){
+          splitResult = calcSpliceSplit(item, stockLen, kerf);
+        }
+        if (splitResult && splitResult.ok){
+          var realFirst = splitResult.realFirst;
+          var realSecond = splitResult.realSecond;
+          var effFirst = realFirst + kerf;
+          var effSecond = realSecond + kerf;
+          if (effSecond <= stockLen + 0.001){
+            if (bestSheetIdx >= 0 && sheets[bestSheetIdx].used + effFirst <= sheetLen(sheets[bestSheetIdx], stockLen) + 0.001){
+              addPieceToSheet(sheets[bestSheetIdx], item, effFirst, true);
+            } else {
+              var ns1 = { pieces: [], used: 0 };
+              addPieceToSheet(ns1, item, effFirst, true);
+              sheets.push(ns1);
+            }
+            var ns2 = { pieces: [], used: 0 };
+            addPieceToSheet(ns2, item, effSecond, true);
+            sheets.push(ns2);
+            continue;
+          }
+        }
+      }
+
+      if (bestSheetIdx >= 0){
+        var firstLen = Math.min(bestFree, need - minSplice);
+        if (firstLen < minSplice) firstLen = Math.min(bestFree, need);
+        if (firstLen >= need - 0.001){
+          addPieceToSheet(sheets[bestSheetIdx], item, need, false);
+        } else {
+          addPieceToSheet(sheets[bestSheetIdx], item, firstLen, true);
+          need -= firstLen;
+          var newSheet = { pieces: [], used: 0 };
+          addPieceToSheet(newSheet, item, need, true);
+          sheets.push(newSheet);
+        }
+      } else {
+        var firstLen = Math.min(stockLen, need - minSplice);
+        if (firstLen < minSplice) firstLen = Math.min(stockLen, need);
+        if (firstLen >= need - 0.001){
+          var newSheet = { pieces: [], used: 0 };
+          addPieceToSheet(newSheet, item, need, false);
+          sheets.push(newSheet);
+        } else {
+          var sheet1 = { pieces: [], used: 0 };
+          addPieceToSheet(sheet1, item, firstLen, true);
+          sheets.push(sheet1);
+          var rest = need - firstLen;
+          var sheet2 = { pieces: [], used: 0 };
+          addPieceToSheet(sheet2, item, rest, true);
+          sheets.push(sheet2);
+        }
+      }
+    }
+  }
+  return sheets;
+}
+
+/* ---- Best Fit ---- */
+function algBestFit(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets){
+  currentKerf = kerf;
+  var sheets = initialSheets ? initialSheets.slice() : [];
+  var sorted = items.slice().sort(function(a,b){ return b.effectiveLen - a.effectiveLen; });
+
+  function place(item){
+    var bestIdx = -1, bestRemain = Infinity;
+    for (var s = 0; s < sheets.length; s++){
+      var sl = sheetLen(sheets[s], stockLen);
+      var rem = sl - sheets[s].used - item.effectiveLen;
+      if (rem >= -0.001 && rem < bestRemain){
+        bestRemain = rem; bestIdx = s;
+      }
+    }
+    if (bestIdx >= 0){
+      addPieceToSheet(sheets[bestIdx], item, item.effectiveLen, false);
+    } else {
+      var newSheet = { pieces: [], used: 0 };
+      addPieceToSheet(newSheet, item, item.effectiveLen, false);
+      sheets.push(newSheet);
+    }
+  }
+
+  var normal = [], splice = [];
+  for (var i = 0; i < sorted.length; i++){
+    if (canSpliceDetail(sorted[i], spliceOn, noSpliceDetails)) splice.push(sorted[i]);
+    else normal.push(sorted[i]);
+  }
+  for (var i = 0; i < normal.length; i++) place(normal[i]);
+
+  if (spliceOn){
+    for (var i = 0; i < splice.length; i++){
+      var item = splice[i];
+      var placed = false;
+      for (var s = 0; s < sheets.length; s++){
+        var sl = sheetLen(sheets[s], stockLen);
+        if (sheets[s].used + item.effectiveLen <= sl + 0.001){
+          addPieceToSheet(sheets[s], item, item.effectiveLen, false);
+          placed = true;
+          break;
+        }
+      }
+      if (placed) continue;
+
+      var need = item.effectiveLen;
+      var bestSheetIdx = -1, bestFree = 0;
+      for (var s = 0; s < sheets.length; s++){
+        var sl = sheetLen(sheets[s], stockLen);
+        var free = sl - sheets[s].used;
+        if (free >= minSplice && free > bestFree){
+          bestFree = free; bestSheetIdx = s;
+        }
+      }
+
+      if (item.allowSplice && item.spliceRanges && item.spliceRanges.length > 0){
+        var splitResult = null;
+        if (bestSheetIdx >= 0){
+          splitResult = calcSpliceSplit(item, bestFree, kerf);
+        }
+        if (!splitResult || !splitResult.ok){
+          splitResult = calcSpliceSplit(item, stockLen, kerf);
+        }
+        if (splitResult && splitResult.ok){
+          var realFirst = splitResult.realFirst;
+          var realSecond = splitResult.realSecond;
+          var effFirst = realFirst + kerf;
+          var effSecond = realSecond + kerf;
+          if (effSecond <= stockLen + 0.001){
+            if (bestSheetIdx >= 0 && sheets[bestSheetIdx].used + effFirst <= sheetLen(sheets[bestSheetIdx], stockLen) + 0.001){
+              addPieceToSheet(sheets[bestSheetIdx], item, effFirst, true);
+            } else {
+              var ns1 = { pieces: [], used: 0 };
+              addPieceToSheet(ns1, item, effFirst, true);
+              sheets.push(ns1);
+            }
+            var ns2 = { pieces: [], used: 0 };
+            addPieceToSheet(ns2, item, effSecond, true);
+            sheets.push(ns2);
+            continue;
+          }
+        }
+      }
+
+      if (bestSheetIdx >= 0){
+        var firstLen = Math.min(bestFree, need - minSplice);
+        if (firstLen < minSplice) firstLen = Math.min(bestFree, need);
+        if (firstLen >= need - 0.001){
+          addPieceToSheet(sheets[bestSheetIdx], item, need, false);
+        } else {
+          addPieceToSheet(sheets[bestSheetIdx], item, firstLen, true);
+          need -= firstLen;
+          var newSheet = { pieces: [], used: 0 };
+          addPieceToSheet(newSheet, item, need, true);
+          sheets.push(newSheet);
+        }
+      } else {
+        var firstLen = Math.min(stockLen, need - minSplice);
+        if (firstLen < minSplice) firstLen = Math.min(stockLen, need);
+        if (firstLen >= need - 0.001){
+          var newSheet = { pieces: [], used: 0 };
+          addPieceToSheet(newSheet, item, need, false);
+          sheets.push(newSheet);
+        } else {
+          var sheet1 = { pieces: [], used: 0 };
+          addPieceToSheet(sheet1, item, firstLen, true);
+          sheets.push(sheet1);
+          var rest = need - firstLen;
+          var sheet2 = { pieces: [], used: 0 };
+          addPieceToSheet(sheet2, item, rest, true);
+          sheets.push(sheet2);
+        }
+      }
+    }
+  }
+  return sheets;
+}
+
+function algFFD(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets){
+  return algBestFit(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+}
+function algBFD(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets){
+  return algBestFit(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+}
+
+function algRandom(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets){
+  var bestSheets = null, bestScore = Infinity;
+  for (var attempt = 0; attempt < 15; attempt++){
+    var shuffled = items.slice();
+    for (var i = shuffled.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
+    }
+    var sheets = algGreedy(shuffled, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+    var totalWaste = 0;
+    for (var s = 0; s < sheets.length; s++){
+      var sl = sheetLen(sheets[s], stockLen);
+      totalWaste += sl - sheets[s].used;
+    }
+    var score = sheets.length * 100000 + totalWaste;
+    if (score < bestScore){ bestScore = score; bestSheets = sheets; }
+  }
+  return bestSheets || algGreedy(items, stockLen, spliceOn, minSplice, noSpliceDetails, kerf, initialSheets);
+}
+
+/* =====================================================================
+   ОПРЕДЕЛЕНИЕ ПОВТОРЯЮЩИХСЯ КАРТ РАСКРОЯ
+   ===================================================================== */
+function computeSheetRepeats(sheets){
+  function sheetKey(sheet){
+    var parts = [];
+    for (var p = 0; p < sheet.pieces.length; p++){
+      var pc = sheet.pieces[p];
+      parts.push(pc.mark + '|' + pc.len + '|' +
+                 (pc.bevelLeft ? 'L' : '') + (pc.bevelRight ? 'R' : '') + '|' +
+                 pc.hole + '|' + (pc.splicePart ? 'S' : 'N'));
+    }
+    return parts.join(';');
+  }
+
+  var keyCount = {};
+  var keys = [];
+  for (var s = 0; s < sheets.length; s++){
+    var k = sheetKey(sheets[s]);
+    keys.push(k);
+    keyCount[k] = (keyCount[k] || 0) + 1;
+  }
+
+  var counts = [];
+  for (var s = 0; s < sheets.length; s++){
+    counts.push(keyCount[keys[s]]);
+  }
+  return counts;
+}
+
+/* =====================================================================
+   СПЕЦИФИКАЦИЯ
+   ===================================================================== */
+function renderSpecification(){
+  if (!cuttingResult) return;
+  var sheets = cuttingResult.sheets;
+
+  // Собираем все части/детали из всех листов.
+  // Группируем по "эффективной" марке:
+  //   - Обычная деталь: марка = label (piece.mark) — но их может быть несколько
+  //     с одинаковой маркой. По ТЗ: "Если деталь поделена на скосы, то указывай 2 скоса
+  //     с соответствующей маркировкой вместо этой детали".
+  //   - Стыкованная часть: label = "марка/стык".
+  //
+  // Логика группировки:
+  //   - Стыкованные части группируем по label (марка/номер стыка) — каждая уникальная
+  //     стыкованная часть отдельно.
+  //   - Обычные детали группируем по (mark, len, bevelLeft, bevelRight, hole) — т.е.
+  //     одинаковые детали суммируются в одну строку.
+  //
+  // Дополнительно: "Если деталь поделена на скосы" — это значит, что у детали
+  // (обычной, не стыкованной) есть скосы (bevelLeft/bevelRight) — её надо указать
+  // как 2 скоса? Прочитаем ТЗ буквально:
+  // "Если деталь поделена на скосы, то указывай 2 скоса с соответствующей маркировкой
+  // вместо этой детали".
+  // Толкование: если деталь стыкованная (поделена на 2 части) и у неё есть скосы —
+  // показываем обе части (2 скоса) с маркировкой /1 и /2 вместо исходной детали.
+  // Но это уже так и делается (в карте они идут как /1 и /2).
+  // В спецификации: если деталь стыкованная — показываем её части (/1 и /2) отдельно.
+  // Если деталь не стыкованная — показываем её целиком (одна строка, с суммой кол-ва).
+  //
+  // Дополнительно: "2 скоса" может означать: если у детали скос слева И справа,
+  // и она НЕ стыкованная, — то в спецификации показать её как 1 строку.
+  // Но если она стыкованная — показать 2 строки (/1 и /2), каждая со своим скосом.
+  //
+  // Реализуем: группируем по "ключу":
+  //   - Если piece.isSplice → ключ = piece.label (марка/стык)
+  //   - Иначе → ключ = mark + '|' + len + '|' + (bevelLeft?L:'') + (bevelRight?R:'') + '|' + hole
+  //
+  // Для каждой группы считаем:
+  //   - количество (кол-во экземпляров на всех листах)
+  //   - длину (realLen)
+  //   - скосы (bevelLeft, bevelRight)
+  //   - отверстие
+  //   - маркировку (label)
+  //
+  // Сортируем: сначала по марке (без учёта стыка), потом по стыку.
+
+  var groups = {};
+  var groupOrder = [];
+
+  for (var s = 0; s < sheets.length; s++){
+    for (var p = 0; p < sheets[s].pieces.length; p++){
+      var piece = sheets[s].pieces[p];
+      var key;
+      if (piece.isSplice){
+        key = 'S|' + piece.label; // стыкованные — по метке
+      } else {
+        key = 'N|' + piece.mark + '|' + piece.len + '|' +
+              (piece.bevelLeft ? 'L' : '') + (piece.bevelRight ? 'R' : '') + '|' +
+              piece.hole;
+      }
+      if (!groups[key]){
+        groups[key] = {
+          label: piece.label,
+          mark: piece.mark,
+          len: piece.realLen,
+          bevelLeft: piece.bevelLeft,
+          bevelRight: piece.bevelRight,
+          hole: piece.hole,
+          isSplice: piece.isSplice,
+          count: 0
+        };
+        groupOrder.push(key);
+      }
+      groups[key].count++;
+    }
+  }
+
+  // Сортировка: по марке, потом по стыку (по возрастанию номера), потом обычные
+  groupOrder.sort(function(a,b){
+    var ga = groups[a], gb = groups[b];
+    if (ga.mark !== gb.mark) return ga.mark.localeCompare(gb.mark);
+    if (ga.isSplice !== gb.isSplice) return ga.isSplice ? -1 : 1;
+    // оба стыкованные — по номеру стыка
+    if (ga.isSplice && gb.isSplice){
+      var na = parseInt(ga.label.split('/')[1]) || 0;
+      var nb = parseInt(gb.label.split('/')[1]) || 0;
+      return na - nb;
+    }
+    // оба обычные — по длине
+    return ga.len - gb.len;
+  });
+
+  // Строим таблицу
+  var html = '<table class="spec-table">';
+  html += '<thead><tr>' +
+    '<th>№</th>' +
+    '<th>Маркировка</th>' +
+    '<th>Длина, мм</th>' +
+    '<th>Кол-во</th>' +
+    '<th>Скос слева</th>' +
+    '<th>Скос справа</th>' +
+    '<th>Отверстие</th>' +
+    '<th>Примечание</th>' +
+    '</tr></thead><tbody>';
+
+  var idx = 0;
+  var totalCount = 0;
+  var totalLength = 0;
+  for (var i = 0; i < groupOrder.length; i++){
+    var g = groups[groupOrder[i]];
+    idx++;
+    totalCount += g.count;
+    totalLength += g.len * g.count;
+    var note = g.isSplice ? 'Стыкованная часть' : '';
+    html += '<tr>';
+    html += '<td class="num">' + idx + '</td>';
+    html += '<td><b>' + escapeHtml(g.label) + '</b></td>';
+    html += '<td class="num">' + g.len.toFixed(0) + '</td>';
+    html += '<td class="num">' + g.count + '</td>';
+    html += '<td class="center">' + (g.bevelLeft ? '✔' : '—') + '</td>';
+    html += '<td class="center">' + (g.bevelRight ? '✔' : '—') + '</td>';
+    html += '<td class="center">' + (g.hole === 'yes' ? '✔' : '—') + '</td>';
+    html += '<td class="small">' + note + '</td>';
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  html += '<tfoot><tr>' +
+    '<td colspan="3" style="text-align:right;"><b>ИТОГО:</b></td>' +
+    '<td class="num"><b>' + totalCount + '</b></td>' +
+    '<td colspan="4"></td>' +
+    '</tr></tfoot>';
+  html += '</table>';
+
+  html += '<div class="small" style="margin-top:6px;">' +
+    'Всего позиций: ' + idx + ' | ' +
+    'Всего деталей: ' + totalCount + ' шт. | ' +
+    'Суммарная длина: ' + totalLength.toFixed(1) + ' мм' +
+    '</div>';
+
+  document.getElementById('specTable').innerHTML = html;
+}
+
+/* =====================================================================
+   ОТРИСОВКА РАСКРОЯ
+   ===================================================================== */
+function drawCutting(){
+  if (!cuttingResult) return;
+
+  var canvas = document.getElementById('cutCanvas');
+  var ctx = canvas.getContext('2d');
+  var stockLen = cuttingResult.stockLen;
+  var sheets = cuttingResult.sheets;
+
+  var sheetRepeats = computeSheetRepeats(sheets);
+
+  var containerWidth = canvas.parentElement.clientWidth || 1000;
+  var maxWidth = Math.min(1500, Math.max(600, containerWidth - 20));
+  var padding = 30;
+  var topLabelH = 30;
+  var bottomLabelH = 44;
+  var sheetHeight = 60;
+  var gapBetweenSheets = 36;
+  var rightInfoW = 200;
+
+  var availWidth = maxWidth - padding * 2 - rightInfoW;
+  // scaleX зависит от максимальной длины листа (для остатков может быть меньше)
+  var maxSheetLen = stockLen;
+  for (var s = 0; s < sheets.length; s++){
+    var sl = sheetLen(sheets[s], stockLen);
+    if (sl > maxSheetLen) maxSheetLen = sl;
+  }
+  var scaleX = availWidth / maxSheetLen;
+
+  var totalHeight = padding + 50 + sheets.length * (topLabelH + sheetHeight + bottomLabelH + gapBetweenSheets) + padding;
+  var totalWidth = maxWidth;
+
+  canvas.width = totalWidth;
+  canvas.height = totalHeight;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+  ctx.fillStyle = '#2c3e50';
+  ctx.font = 'bold 14px Arial';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Карта раскроя — Заказ: ' + document.getElementById('orderNum').value, padding, 20);
+
+  ctx.font = '11px Arial';
+  ctx.fillStyle = '#666';
+  var algNames = {greedy:'Жадный', bestfit:'Best Fit', ffd:'FFD', bfd:'BFD', random:'Случайный'};
+  var algName = algNames[cuttingResult.algorithm] || cuttingResult.algorithm;
+  ctx.fillText('Алгоритм: ' + algName +
+    ' | Хлыст: ' + stockLen + ' мм' +
+    ' | Припуск на распил: ' + cuttingResult.kerf + ' мм' +
+    ' | Стыковка: ' + (cuttingResult.spliceOn ? 'вкл' : 'выкл') +
+    ' | Скосы: ' + (cuttingResult.considerBevels ? 'учитываются' : 'не учитываются'), padding, 36);
+
+  var palette = ['#4e79a7','#f28e2b','#e15759','#76b7b2','#59a14f','#edc948','#b07aa1','#ff9da7','#9c755f','#bab0ac'];
+  var markColorMap = {};
+  var colorIdx = 0;
+
+  for (var s = 0; s < sheets.length; s++){
+    var sheet = sheets[s];
+    var thisLen = sheetLen(sheet, stockLen);
+    var topY = padding + 50 + s * (topLabelH + sheetHeight + bottomLabelH + gapBetweenSheets);
+    var y = topY + topLabelH;
+    var x0 = padding;
+    var w = thisLen * scaleX;
+
+    // Верхняя подпись
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    var title = 'Лист #' + sheet.index + ' — ' + thisLen + ' мм';
+    if (sheet.isRemnant) title += ' (остаток)';
+    ctx.fillText(title, x0, topY + topLabelH/2);
+
+    var waste = thisLen - sheet.used;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#888';
+    ctx.font = '11px Arial';
+    ctx.fillText('Отход: ' + waste.toFixed(1) + ' мм (' + (waste/thisLen*100).toFixed(1) + '%)', x0 + w, topY + topLabelH/2);
+
+    ctx.fillStyle = sheet.isRemnant ? '#f0f8ee' : '#f9f9f9';
+    ctx.fillRect(x0, y, w, sheetHeight);
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x0, y, w, sheetHeight);
+
+    for (var p = 0; p < sheet.pieces.length; p++){
+      var piece = sheet.pieces[p];
+      var px = x0 + piece.start * scaleX;
+      var pw = (piece.end - piece.start) * scaleX;
+
+      if (!markColorMap[piece.mark]){
+        markColorMap[piece.mark] = palette[colorIdx % palette.length];
+        colorIdx++;
+      }
+      var color = markColorMap[piece.mark];
+      if (piece.isSplice) color = shadeColor(color, -25);
+
+      ctx.fillStyle = color;
+      ctx.fillRect(px, y, pw, sheetHeight);
+      ctx.strokeStyle = '#222';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px, y, pw, sheetHeight);
+
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (pw > 42){
+        ctx.font = 'bold 11px Arial';
+        ctx.fillText(piece.label, px + pw/2, y + sheetHeight/2);
+      } else {
+        ctx.save();
+        ctx.translate(px + pw/2, y + sheetHeight/2);
+        ctx.rotate(-Math.PI/2);
+        ctx.font = 'bold 10px Arial';
+        ctx.fillText(piece.label, 0, 0);
+        ctx.restore();
+      }
+
+      if (piece.bevelLeft){
+        ctx.fillStyle = '#ff0000';
+        ctx.beginPath();
+        ctx.moveTo(px, y);
+        ctx.lineTo(px + 8, y);
+        ctx.lineTo(px, y + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (piece.bevelRight){
+        ctx.fillStyle = '#ff0000';
+        ctx.beginPath();
+        ctx.moveTo(px + pw, y);
+        ctx.lineTo(px + pw - 8, y);
+        ctx.lineTo(px + pw, y + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      if (piece.hole === 'yes' && pw > 20){
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(px + pw/2, y + 11, 4, 0, Math.PI*2);
+        ctx.fill();
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    for (var p = 0; p < sheet.pieces.length; p++){
+      var piece = sheet.pieces[p];
+      var px = x0 + piece.start * scaleX;
+      var pw = (piece.end - piece.start) * scaleX;
+      var midX = px + pw/2;
+      var lineY = y + sheetHeight + 10;
+
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(px, lineY);
+      ctx.lineTo(px + pw, lineY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px, y + sheetHeight);
+      ctx.lineTo(px, lineY + 5);
+      ctx.moveTo(px + pw, y + sheetHeight);
+      ctx.lineTo(px + pw, lineY + 5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 3, lineY + 3);
+      ctx.lineTo(px + 3, lineY - 3);
+      ctx.moveTo(px + pw - 3, lineY + 3);
+      ctx.lineTo(px + pw + 3, lineY - 3);
+      ctx.stroke();
+
+      var realLenText = piece.realLen.toFixed(0) + ' мм';
+      ctx.fillStyle = '#222';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = 'bold 11px Arial';
+      var textW = ctx.measureText(realLenText).width;
+      if (textW > pw + 10){
+        ctx.font = '9px Arial';
+      }
+      ctx.fillText(realLenText, midX, lineY + 5);
+    }
+
+    var repeatCount = sheetRepeats[s];
+    var rightX = x0 + w + 12;
+    var rightY = y + sheetHeight/2;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 13px Arial';
+    ctx.fillText('— ' + repeatCount + ' раз', rightX, rightY);
+    ctx.font = '10px Arial';
+    ctx.fillStyle = '#888';
+    ctx.fillText('(повторов карты)', rightX, rightY + 16);
+  }
+
+  // Статистика
+  var totalStock = 0;
+  var totalUsed = 0;
+  var totalWaste = 0;
+  for (var s = 0; s < sheets.length; s++){
+    var sl = sheetLen(sheets[s], stockLen);
+    totalStock += sl;
+    totalUsed += sheets[s].used;
+    totalWaste += (sl - sheets[s].used);
+  }
+  var wastePercent = totalStock > 0 ? (totalWaste / totalStock * 100) : 0;
+
+  var infoHtml = '📊 <b>Результат раскроя:</b> ' +
+    'Листов: <b>' + sheets.length + '</b> | ' +
+    'Общая длина: <b>' + totalStock.toFixed(0) + '</b> мм | ' +
+    'Использовано: <b>' + totalUsed.toFixed(1) + '</b> мм | ' +
+    'Отход: <b>' + totalWaste.toFixed(1) + '</b> мм (<b>' + wastePercent.toFixed(1) + '%</b>)' +
+    ' | Припуск на распил: <b>' + cuttingResult.kerf + ' мм</b>';
+  document.getElementById('cutInfo').innerHTML = infoHtml;
+
+  var legendHtml = '<b>Обозначения:</b> ';
+  legendHtml += '<span style="background:#ff0000;color:#fff;border-color:#900">▲ скос</span> ';
+  legendHtml += '<span style="background:#fff;border-color:#333">○ отверстие</span> ';
+  legendHtml += 'Метки: <b>марка</b> — обычная деталь, <b>марка/стык</b> — стыкованная часть. ';
+  legendHtml += 'Нумерация стыков <b>своя для каждой марки</b>. ';
+  legendHtml += 'Остатки материала выделены светло-зелёным фоном. ';
+  legendHtml += 'Снизу — реальные размеры деталей/стыков по ГОСТу. ';
+  legendHtml += 'Справа от хлыста — <b>количество повторов данной карты раскроя</b> («— N раз»).';
+  document.getElementById('legend').innerHTML = legendHtml;
+}
+
+function shadeColor(color, percent){
+  var c = color.replace('#', '');
+  var r = parseInt(c.substring(0,2), 16);
+  var g = parseInt(c.substring(2,4), 16);
+  var b = parseInt(c.substring(4,6), 16);
+  r = Math.max(0, Math.min(255, r + percent));
+  g = Math.max(0, Math.min(255, g + percent));
+  b = Math.max(0, Math.min(255, b + percent));
+  return '#' + r.toString(16).padStart(2,'0') + g.toString(16).padStart(2,'0') + b.toString(16).padStart(2,'0');
+}
+
+/* =====================================================================
+   ЭКСПОРТ В PDF
+   ===================================================================== */
+function exportPDF(){
+  if (!cuttingResult) { alert('Сначала выполните раскрой'); return; }
+
+  var bigCanvas = renderCuttingCanvas(2);
+  var dataUrl = bigCanvas.toDataURL('image/png');
+
+  var orderNum = document.getElementById('orderNum').value || 'Заказ';
+  var stockLen = cuttingResult.stockLen;
+  var sheets = cuttingResult.sheets;
+
+  var totalStock = 0, totalUsed = 0;
+  for (var s = 0; s < sheets.length; s++){
+    var sl = sheetLen(sheets[s], stockLen);
+    totalStock += sl;
+    totalUsed += sheets[s].used;
+  }
+  var totalWaste = totalStock - totalUsed;
+  var wastePercent = totalStock > 0 ? (totalWaste / totalStock * 100) : 0;
+
+  // Спецификация — та же, что на экране
+  var specHtml = document.getElementById('specTable').innerHTML;
+
+  var win = window.open('', '_blank');
+  if (!win) { alert('Разрешите всплывающие окна для экспорта PDF'); return; }
+
+  var html =
+    '<!DOCTYPE html>' +
+    '<html><head><meta charset="UTF-8">' +
+    '<title>Карта раскроя — ' + escapeHtml(orderNum) + '</title>' +
+    '<style>' +
+      '@page { size: A4 landscape; margin: 8mm; }' +
+      'html, body { margin: 0; padding: 0; font-family: Arial, sans-serif; }' +
+      'body { color: #222; }' +
+      'h1 { font-size: 14pt; margin: 0 0 4pt 0; color: #2c3e50; }' +
+      'h2 { font-size: 11pt; margin: 8pt 0 4pt 0; color: #2c3e50; }' +
+      '.meta { font-size: 8pt; color: #555; margin-bottom: 6pt; }' +
+      '.stats { font-size: 9pt; margin: 6pt 0; padding: 4pt 6pt; background: #f0f4f8; border-radius: 3pt; }' +
+      '.canvas-wrap { width: 100%; }' +
+      '.canvas-wrap img { width: 100%; height: auto; display: block; }' +
+      '.legend { font-size: 7pt; color: #444; margin-top: 6pt; line-height: 1.3; }' +
+      '.legend b { color: #2c3e50; }' +
+      '.page-break { page-break-before: always; }' +
+      '.spec-table { width: 100%; border-collapse: collapse; margin: 8pt 0; font-size: 8pt; }' +
+      '.spec-table th, .spec-table td { border: 1px solid #cfd6dd; padding: 3pt 5pt; text-align: left; }' +
+      '.spec-table th { background: #e4e9ef; font-weight: bold; }' +
+      '.spec-table td.num { text-align: right; }' +
+      '.spec-table td.center { text-align: center; }' +
+      '.small { font-size: 7pt; color: #777; }' +
+      '@media print { .no-print { display: none; } }' +
+    '</style></head><body>' +
+    '<h1>Карта раскроя — ' + escapeHtml(orderNum) + '</h1>' +
+    '<div class="meta">' +
+      'Алгоритм: ' + (function(){ var m={greedy:'Жадный',bestfit:'Best Fit',ffd:'FFD',bfd:'BFD',random:'Случайный'}; return m[cuttingResult.algorithm] || cuttingResult.algorithm; })() +
+      ' &nbsp;|&nbsp; Хлыст: ' + stockLen + ' мм' +
+      ' &nbsp;|&nbsp; Припуск на распил: ' + cuttingResult.kerf + ' мм' +
+      ' &nbsp;|&nbsp; Стыковка: ' + (cuttingResult.spliceOn ? 'вкл' : 'выкл') +
+      ' &nbsp;|&nbsp; Скосы: ' + (cuttingResult.considerBevels ? 'учитываются' : 'не учитываются') +
+    '</div>' +
+    '<div class="stats">' +
+      'Листов: <b>' + sheets.length + '</b> &nbsp;|&nbsp; ' +
+      'Общая длина: <b>' + totalStock.toFixed(0) + '</b> мм &nbsp;|&nbsp; ' +
+      'Использовано: <b>' + totalUsed.toFixed(1) + '</b> мм &nbsp;|&nbsp; ' +
+      'Отход: <b>' + totalWaste.toFixed(1) + '</b> мм (<b>' + wastePercent.toFixed(1) + '%</b>)' +
+    '</div>' +
+    '<div class="canvas-wrap"><img src="' + dataUrl + '" alt="Карта раскроя"></div>' +
+    '<div class="legend">' +
+      '<b>Обозначения:</b> ' +
+      '▲ скос (красный уголок) &nbsp;|&nbsp; ' +
+      '○ отверстие (белый кружок) &nbsp;|&nbsp; ' +
+      'Метки: <b>марка</b> — обычная деталь, <b>марка/стык</b> — стыкованная часть ' +
+      '(нумерация стыков своя для каждой марки: /1,/2 — первый стык, /3,/4 — второй и т.д.). ' +
+      'Остатки материала выделены светло-зелёным фоном. ' +
+      'Снизу под деталями — реальные размеры по ГОСТу. ' +
+      'Справа от хлыста — количество повторов данной карты раскроя («— N раз»).' +
+    '</div>' +
+    '<div class="page-break"></div>' +
+    '<h2>Спецификация раскроенных деталей</h2>' +
+    '<div>' + specHtml + '</div>' +
+    '<script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script>' +
+    '</body></html>';
+
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}
+
+/* =====================================================================
+   РЕНДЕР КАРТЫ РАСКРОЯ НА ОТДЕЛЬНОМ CANVAS (для PDF)
+   ===================================================================== */
+function renderCuttingCanvas(scaleFactor){
+  scaleFactor = scaleFactor || 1;
+  var stockLen = cuttingResult.stockLen;
+  var sheets = cuttingResult.sheets;
+  var sheetRepeats = computeSheetRepeats(sheets);
+
+  var baseWidth = 1400;
+  var padding = 30;
+  var topLabelH = 30;
+  var bottomLabelH = 44;
+  var sheetHeight = 60;
+  var gapBetweenSheets = 36;
+  var rightInfoW = 200;
+  var headerH = 50;
+
+  var maxSheetLen = stockLen;
+  for (var s = 0; s < sheets.length; s++){
+    var sl = sheetLen(sheets[s], stockLen);
+    if (sl > maxSheetLen) maxSheetLen = sl;
+  }
+  var availWidth = baseWidth - padding * 2 - rightInfoW;
+  var scaleX = availWidth / maxSheetLen;
+
+  var totalHeight = padding + headerH + sheets.length * (topLabelH + sheetHeight + bottomLabelH + gapBetweenSheets) + padding;
+  var totalWidth = baseWidth;
+
+  var canvas = document.createElement('canvas');
+  canvas.width = Math.round(totalWidth * scaleFactor);
+  canvas.height = Math.round(totalHeight * scaleFactor);
+  var ctx = canvas.getContext('2d');
+  ctx.scale(scaleFactor, scaleFactor);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+  ctx.fillStyle = '#2c3e50';
+  ctx.font = 'bold 14px Arial';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Карта раскроя — Заказ: ' + document.getElementById('orderNum').value, padding, 20);
+
+  ctx.font = '11px Arial';
+  ctx.fillStyle = '#666';
+  var algNames = {greedy:'Жадный', bestfit:'Best Fit', ffd:'FFD', bfd:'BFD', random:'Случайный'};
+  var algName = algNames[cuttingResult.algorithm] || cuttingResult.algorithm;
+  ctx.fillText('Алгоритм: ' + algName +
+    ' | Хлыст: ' + stockLen + ' мм' +
+    ' | Припуск на распил: ' + cuttingResult.kerf + ' мм' +
+    ' | Стыковка: ' + (cuttingResult.spliceOn ? 'вкл' : 'выкл') +
+    ' | Скосы: ' + (cuttingResult.considerBevels ? 'учитываются' : 'не учитываются'), padding, 36);
+
+  var palette = ['#4e79a7','#f28e2b','#e15759','#76b7b2','#59a14f','#edc948','#b07aa1','#ff9da7','#9c755f','#bab0ac'];
+  var markColorMap = {};
+  var colorIdx = 0;
+
+  for (var s = 0; s < sheets.length; s++){
+    var sheet = sheets[s];
+    var thisLen = sheetLen(sheet, stockLen);
+    var topY = padding + headerH + s * (topLabelH + sheetHeight + bottomLabelH + gapBetweenSheets);
+    var y = topY + topLabelH;
+    var x0 = padding;
+    var w = thisLen * scaleX;
+
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    var title = 'Лист #' + sheet.index + ' — ' + thisLen + ' мм';
+    if (sheet.isRemnant) title += ' (остаток)';
+    ctx.fillText(title, x0, topY + topLabelH/2);
+
+    var waste = thisLen - sheet.used;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#888';
+    ctx.font = '11px Arial';
+    ctx.fillText('Отход: ' + waste.toFixed(1) + ' мм (' + (waste/thisLen*100).toFixed(1) + '%)', x0 + w, topY + topLabelH/2);
+
+    ctx.fillStyle = sheet.isRemnant ? '#f0f8ee' : '#f9f9f9';
+    ctx.fillRect(x0, y, w, sheetHeight);
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x0, y, w, sheetHeight);
+
+    for (var p = 0; p < sheet.pieces.length; p++){
+      var piece = sheet.pieces[p];
+      var px = x0 + piece.start * scaleX;
+      var pw = (piece.end - piece.start) * scaleX;
+
+      if (!markColorMap[piece.mark]){
+        markColorMap[piece.mark] = palette[colorIdx % palette.length];
+        colorIdx++;
+      }
+      var color = markColorMap[piece.mark];
+      if (piece.isSplice) color = shadeColor(color, -25);
+
+      ctx.fillStyle = color;
+      ctx.fillRect(px, y, pw, sheetHeight);
+      ctx.strokeStyle = '#222';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px, y, pw, sheetHeight);
+
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (pw > 42){
+        ctx.font = 'bold 11px Arial';
+        ctx.fillText(piece.label, px + pw/2, y + sheetHeight/2);
+      } else {
+        ctx.save();
+        ctx.translate(px + pw/2, y + sheetHeight/2);
+        ctx.rotate(-Math.PI/2);
+        ctx.font = 'bold 10px Arial';
+        ctx.fillText(piece.label, 0, 0);
+        ctx.restore();
+      }
+
+      if (piece.bevelLeft){
+        ctx.fillStyle = '#ff0000';
+        ctx.beginPath();
+        ctx.moveTo(px, y);
+        ctx.lineTo(px + 8, y);
+        ctx.lineTo(px, y + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (piece.bevelRight){
+        ctx.fillStyle = '#ff0000';
+        ctx.beginPath();
+        ctx.moveTo(px + pw, y);
+        ctx.lineTo(px + pw - 8, y);
+        ctx.lineTo(px + pw, y + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      if (piece.hole === 'yes' && pw > 20){
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(px + pw/2, y + 11, 4, 0, Math.PI*2);
+        ctx.fill();
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    for (var p = 0; p < sheet.pieces.length; p++){
+      var piece = sheet.pieces[p];
+      var px = x0 + piece.start * scaleX;
+      var pw = (piece.end - piece.start) * scaleX;
+      var midX = px + pw/2;
+      var lineY = y + sheetHeight + 10;
+
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(px, lineY);
+      ctx.lineTo(px + pw, lineY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px, y + sheetHeight);
+      ctx.lineTo(px, lineY + 5);
+      ctx.moveTo(px + pw, y + sheetHeight);
+      ctx.lineTo(px + pw, lineY + 5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 3, lineY + 3);
+      ctx.lineTo(px + 3, lineY - 3);
+      ctx.moveTo(px + pw - 3, lineY + 3);
+      ctx.lineTo(px + pw + 3, lineY - 3);
+      ctx.stroke();
+
+      var realLenText = piece.realLen.toFixed(0) + ' мм';
+      ctx.fillStyle = '#222';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = 'bold 11px Arial';
+      var textW = ctx.measureText(realLenText).width;
+      if (textW > pw + 10){
+        ctx.font = '9px Arial';
+      }
+      ctx.fillText(realLenText, midX, lineY + 5);
+    }
+
+    var repeatCount = sheetRepeats[s];
+    var rightX = x0 + w + 12;
+    var rightY = y + sheetHeight/2;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 13px Arial';
+    ctx.fillText('— ' + repeatCount + ' раз', rightX, rightY);
+    ctx.font = '10px Arial';
+    ctx.fillStyle = '#888';
+    ctx.fillText('(повторов карты)', rightX, rightY + 16);
+  }
+
+  return canvas;
+}
+
+/* =====================================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ===================================================================== */
+document.getElementById('stockMaterial').onchange = function(){
+  var val = this.value;
+  if (val === 'custom'){
+    document.getElementById('stockLength').readOnly = false;
+    document.getElementById('stockLength').focus();
+  } else {
+    document.getElementById('stockLength').value = val;
+    document.getElementById('stockLength').readOnly = true;
+  }
+};
+
+document.getElementById('spliceRangesContainer').style.display = 'none';
+
+document.getElementById('editModal').onclick = function(e){
+  if (e.target === this) closeEditModal();
+};
+
+(function initDemo(){
+  details = [
+    { id: Date.now()+1, mark: 'Д1', len: 2500, qty: 3,
+      bevelLeft: false, bevelRight: false, hole: 'no',
+      allowSplice: false, spliceRanges: [] },
+    { id: Date.now()+2, mark: 'Д2', len: 1800, qty: 2,
+      bevelLeft: true, bevelRight: false, hole: 'yes',
+      allowSplice: false, spliceRanges: [] },
+    { id: Date.now()+3, mark: 'Д3', len: 4200, qty: 1,
+      bevelLeft: true, bevelRight: true, hole: 'no',
+      allowSplice: false, spliceRanges: [] }
+  ];
+  remnants = [];
+  renderDetails();
+  renderRemnants();
+})();
+</script>
+</body>
+</html>
